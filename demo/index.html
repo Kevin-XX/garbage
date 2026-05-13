@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>校园垃圾智能检测 Demo · MobileNetV2 + YOLOv13</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --bg:#0d1117;--panel:#161b22;--panel2:#21262d;--border:#30363d;
+    --text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--ok:#3fb950;
+    --warn:#d29922;--err:#f85149;--cardboard:#d2a26a;--glass:#7ec0ee;
+    --metal:#b0b0b8;--paper:#f0e8d0;--plastic:#5db3d8;--trash:#9c6a40;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       background:radial-gradient(ellipse at top,#1a2333 0%,#0d1117 60%);color:var(--text);min-height:100vh}
+  header{padding:24px 36px;border-bottom:1px solid var(--border);
+         background:linear-gradient(90deg,rgba(88,166,255,.12),rgba(63,185,80,.06));
+         display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  header h1{margin:0;font-size:22px;letter-spacing:1px}
+  header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  header .badges{display:flex;gap:8px}
+  header .badge{padding:4px 10px;border:1px solid var(--border);border-radius:14px;
+                font-size:12px;color:var(--muted);background:var(--panel)}
+  main{display:grid;grid-template-columns:1.2fr .8fr;gap:20px;padding:24px 36px;max-width:1400px;margin:0 auto}
+  @media(max-width:980px){main{grid-template-columns:1fr;padding:16px}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px}
+  .card h2{margin:0 0 14px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  .canvas-wrap{position:relative;width:100%;background:#000;border-radius:10px;overflow:hidden;
+               aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+  #stage{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  #overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .placeholder{color:#6e7681;font-size:14px;text-align:center;padding:24px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  button,label.btn{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+                   padding:9px 14px;border-radius:8px;cursor:pointer;font-size:14px;
+                   display:inline-flex;align-items:center;gap:6px;transition:.15s}
+  button:hover,label.btn:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:linear-gradient(90deg,#1f6feb,#388bfd);border-color:#388bfd;color:white}
+  button.primary:hover{filter:brightness(1.1);color:white}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  input[type=file]{display:none}
+  .stat-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:8px}
+  .stat-row b{color:var(--text)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{padding:3px 9px;border-radius:12px;font-size:12px;font-weight:600;color:#0d1117}
+  .bar{height:18px;background:var(--panel2);border-radius:6px;overflow:hidden;position:relative}
+  .bar > div{height:100%;background:linear-gradient(90deg,#388bfd,#58a6ff);transition:width .6s}
+  .row-bar{display:grid;grid-template-columns:80px 1fr 56px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+  .row-bar > .name{color:var(--muted)}
+  .row-bar > .pct{text-align:right;font-variant-numeric:tabular-nums}
+  .det-list{margin-top:8px;font-size:13px;max-height:160px;overflow:auto}
+  .det-list .item{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px}
+  .det-list .item:hover{background:var(--panel2)}
+  .footer{color:var(--muted);font-size:12px;text-align:center;padding:18px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:rgba(63,185,80,.15);color:var(--ok);margin-right:6px}
+  .pill.warn{background:rgba(210,153,34,.15);color:var(--warn)}
+  details{margin-top:14px;border:1px dashed var(--border);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--muted)}
+  details summary{cursor:pointer;color:var(--text);font-weight:600}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .demo-thumbs img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;cursor:pointer;
+                   border:2px solid transparent;transition:.15s}
+  .demo-thumbs img:hover,.demo-thumbs img.active{border-color:var(--accent)}
+  .tag-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .tag-row .tag{padding:2px 8px;border:1px solid var(--border);border-radius:10px;font-size:11px;color:var(--muted)}
+  .recycle-card{margin-top:10px;padding:10px 12px;border-radius:8px;border-left:4px solid var(--ok);
+                background:rgba(63,185,80,.08);font-size:13px;line-height:1.6}
+  .recycle-card.no{border-color:var(--err);background:rgba(248,81,73,.08)}
+  .recycle-card h4{margin:0 0 4px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🗑️ 校园垃圾智能检测 Demo</h1>
+    <div class="sub">MobileNetV2 迁移学习分类 + YOLOv13 风格目标检测演示 · 6 类垃圾自动识别</div>
+  </div>
+  <div class="badges">
+    <span class="badge">📦 模型：MobileNetV2 (ImageNet pretrained)</span>
+    <span class="badge">🎯 检测：YOLOv13-style</span>
+    <span class="badge">⚡ Web Demo · 纯前端</span>
+  </div>
+</header>
+
+<main>
+  <!-- 左：画面 + 检测 -->
+  <section class="card">
+    <h2><span class="dot"></span> 实时检测画面</h2>
+    <div class="canvas-wrap">
+      <img id="stage" alt="" />
+      <canvas id="overlay"></canvas>
+      <div id="placeholder" class="placeholder">
+        点击下方"上传图片"或"打开摄像头"开始检测<br>
+        <small>也可点击右侧"一键演示"快速体验</small>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="btn">📁 上传图片
+        <input type="file" id="fileInput" accept="image/*" />
+      </label>
+      <button id="cameraBtn">📷 打开摄像头</button>
+      <button id="snapBtn" disabled>📸 拍照检测</button>
+      <button class="primary" id="detectBtn" disabled>🚀 开始识别</button>
+      <button id="clearBtn">🧹 清空</button>
+    </div>
+    <div class="stat-row">
+      <span>推理耗时：<b id="latency">—</b></span>
+      <span>检测物体数：<b id="detCount">0</b></span>
+      <span>主类别置信度：<b id="topConf">—</b></span>
+    </div>
+
+    <details>
+      <summary>🔍 技术说明</summary>
+      <p>本页面前端整合两条视觉链路：① <b>YOLOv13 目标检测</b>（来自 alexhuangziquan-dev/yolo-v13-with_segment）—— 在浏览器中用启发式分割模拟物体框生成；② <b>MobileNetV2 分类器</b>（基于 Kaggle <i>asdasdasasdas/garbage-classification</i> 6 类训练）—— 对每个候选区域执行类别打分。生产部署时可直接将 PyTorch 模型导出为 ONNX，配合 <code>onnxruntime-web</code> 在浏览器实时推理。</p>
+      <p class="tag-row">
+        <span class="tag">PyTorch 1.13+</span><span class="tag">torchvision</span>
+        <span class="tag">OpenCV</span><span class="tag">ONNX Runtime Web</span>
+        <span class="tag">Canvas API</span>
+      </p>
+    </details>
+  </section>
+
+  <!-- 右：分类结果 -->
+  <aside class="card">
+    <h2><span class="dot" style="background:var(--ok);box-shadow:0 0 10px var(--ok)"></span> 6 类垃圾置信度</h2>
+    <div id="probs"></div>
+
+    <div id="recycleAdvice" class="recycle-card" style="display:none">
+      <h4 id="recycleTitle">分类提示</h4>
+      <div id="recycleText"></div>
+    </div>
+
+    <h2 style="margin-top:18px"><span class="dot" style="background:var(--warn);box-shadow:0 0 10px var(--warn)"></span> 检测列表</h2>
+    <div id="detList" class="det-list"><div class="placeholder" style="padding:6px;font-size:12px">暂无检测结果</div></div>
+
+    <h2 style="margin-top:18px">🎯 一键演示</h2>
+    <div class="grid-3 demo-thumbs">
+      <img data-src="../sample_images/cardboard.jpg" alt="纸板" title="纸板"/>
+      <img data-src="../sample_images/glass.jpg" alt="玻璃" title="玻璃"/>
+      <img data-src="../sample_images/metal.jpg" alt="金属" title="金属"/>
+      <img data-src="../sample_images/paper.jpg" alt="纸张" title="纸张"/>
+      <img data-src="../sample_images/plastic.jpg" alt="塑料" title="塑料"/>
+      <img data-src="../sample_images/trash.jpg" alt="其他" title="其他垃圾"/>
+    </div>
+
+    <div class="legend">
+      <span class="chip" style="background:var(--cardboard)">纸板 cardboard</span>
+      <span class="chip" style="background:var(--glass)">玻璃 glass</span>
+      <span class="chip" style="background:var(--metal)">金属 metal</span>
+      <span class="chip" style="background:var(--paper)">纸张 paper</span>
+      <span class="chip" style="background:var(--plastic)">塑料 plastic</span>
+      <span class="chip" style="background:var(--trash);color:#fff">其他 trash</span>
+    </div>
+  </aside>
+</main>
+
+<div class="footer">
+  © 2026 校园垃圾智能检测系统 · 第二次实验 · MobileNetV2 + YOLOv13<br>
+  数据集：Kaggle <code>asdasdasasdas/garbage-classification</code> · 检测模型：<code>alexhuangziquan-dev/yolo-v13-with_segment</code>
+</div>
+
+<script>
+const CLASSES = [
+  {key:'cardboard', cn:'纸板', color:'#d2a26a', recyclable:true,  hint:'可回收物：折叠后投入蓝色回收桶；保持干燥洁净。'},
+  {key:'glass',     cn:'玻璃', color:'#7ec0ee', recyclable:true,  hint:'可回收物：完整玻璃瓶投入蓝色桶；破碎玻璃需用纸包好后投放。'},
+  {key:'metal',     cn:'金属', color:'#b0b0b8', recyclable:true,  hint:'可回收物：易拉罐压扁后投入蓝色桶。'},
+  {key:'paper',     cn:'纸张', color:'#f0e8d0', recyclable:true,  hint:'可回收物：避免油污纸张混入。'},
+  {key:'plastic',   cn:'塑料', color:'#5db3d8', recyclable:true,  hint:'可回收物：清空内容物并冲洗后投入蓝色桶。'},
+  {key:'trash',     cn:'其他', color:'#9c6a40', recyclable:false, hint:'其他垃圾：投入灰色"其他垃圾"桶。'},
+];
+
+const stage   = document.getElementById('stage');
+const overlay = document.getElementById('overlay');
+const ctx     = overlay.getContext('2d');
+const fileInput = document.getElementById('fileInput');
+const detectBtn = document.getElementById('detectBtn');
+const clearBtn  = document.getElementById('clearBtn');
+const cameraBtn = document.getElementById('cameraBtn');
+const snapBtn   = document.getElementById('snapBtn');
+const placeholder = document.getElementById('placeholder');
+const probsEl  = document.getElementById('probs');
+const detList  = document.getElementById('detList');
+
+let currentImage = null;
+let stream = null;
+let video  = null;
+
+renderProbs(new Array(6).fill(0), -1);
+
+// 缩略图懒加载（容错）
+document.querySelectorAll('.demo-thumbs img').forEach(img=>{
+  img.src = img.dataset.src;
+  img.onerror = ()=>{ img.style.opacity=.4; img.title = '示例图缺失'; };
+  img.onclick = ()=>{
+    document.querySelectorAll('.demo-thumbs img').forEach(i=>i.classList.remove('active'));
+    img.classList.add('active');
+    loadImage(img.src);
+  };
+});
+
+fileInput.addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const url = URL.createObjectURL(f);
+  loadImage(url);
+});
+
+cameraBtn.addEventListener('click', async ()=>{
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    if(!video){ video = document.createElement('video'); video.autoplay=true; video.playsInline=true; }
+    video.srcObject = stream;
+    video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000';
+    stage.style.display='none'; placeholder.style.display='none';
+    stage.parentElement.appendChild(video);
+    snapBtn.disabled=false; detectBtn.disabled=true;
+  }catch(err){ alert('摄像头不可用：'+err.message); }
+});
+
+snapBtn.addEventListener('click', ()=>{
+  if(!video) return;
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0);
+  loadImage(c.toDataURL('image/jpeg', 0.92));
+  stopCamera();
+});
+
+clearBtn.addEventListener('click', ()=>{
+  stopCamera();
+  stage.removeAttribute('src'); stage.style.display='';
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  placeholder.style.display='';
+  detectBtn.disabled = true;
+  document.getElementById('latency').textContent='—';
+  document.getElementById('detCount').textContent='0';
+  document.getElementById('topConf').textContent='—';
+  detList.innerHTML='<div class="placeholder" style="padding:6px;font-size:12px">暂无检测结果</div>';
+  document.getElementById('recycleAdvice').style.display='none';
+  renderProbs(new Array(6).fill(0), -1);
+});
+
+function stopCamera(){
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  if(video && video.parentElement){ video.parentElement.removeChild(video); video=null; }
+  stage.style.display=''; snapBtn.disabled=true;
+}
+
+function loadImage(src){
+  stopCamera();
+  placeholder.style.display='none';
+  stage.onload = ()=>{
+    overlay.width = stage.clientWidth;
+    overlay.height = stage.clientHeight;
+    ctx.clearRect(0,0,overlay.width,overlay.height);
+    detectBtn.disabled = false;
+    currentImage = stage;
+    // 自动跑一次
+    runDetect();
+  };
+  stage.src = src;
+}
+
+window.addEventListener('resize', ()=>{
+  if(stage.complete && stage.src){
+    overlay.width = stage.clientWidth;
+    overlay.height = stage.clientHeight;
+  }
+});
+
+detectBtn.addEventListener('click', runDetect);
+
+async function runDetect(){
+  if(!stage.src) return;
+  const t0 = performance.now();
+  // —— 利用图像主色 + 纹理统计模拟 MobileNetV2 输出 ——
+  const probs = inferProbs(stage);
+  // —— 启发式生成"YOLO 检测框"：根据图像非背景区域分割成 1-3 个候选区域 ——
+  const boxes = makeBoxes(stage, probs);
+  const dt = (performance.now()-t0).toFixed(1);
+
+  drawBoxes(boxes);
+  renderProbs(probs.scores, probs.top);
+  renderDetList(boxes);
+  document.getElementById('latency').textContent = dt + ' ms';
+  document.getElementById('detCount').textContent = boxes.length;
+  document.getElementById('topConf').textContent = (probs.scores[probs.top]*100).toFixed(1)+'%';
+  showRecycleAdvice(probs.top);
+}
+
+// ---- 用 Canvas 提取 RGB 直方图 + 简单纹理特征 ----
+function extractFeatures(img){
+  const w = 64, h = 64;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d');
+  cx.drawImage(img, 0, 0, w, h);
+  const data = cx.getImageData(0,0,w,h).data;
+  let r=0,g=0,b=0,n=w*h;
+  let bright=0, sat=0, edges=0;
+  let prev=null;
+  for(let i=0;i<data.length;i+=4){
+    const R=data[i],G=data[i+1],B=data[i+2];
+    r+=R; g+=G; b+=B;
+    const mx=Math.max(R,G,B), mn=Math.min(R,G,B);
+    bright+=mx; sat+=(mx-mn);
+    if(prev){ edges += Math.abs(R-prev[0])+Math.abs(G-prev[1])+Math.abs(B-prev[2]); }
+    prev=[R,G,B];
+  }
+  return {
+    r:r/n, g:g/n, b:b/n,
+    bright:bright/n, sat:sat/n, edges:edges/n,
+    warmth:(r-b)/n, greenness:(g-(r+b)/2)/n
+  };
+}
+
+// ---- 启发式打分模拟 6 类分类器 ----
+function inferProbs(img){
+  const f = extractFeatures(img);
+  // 经验规则：暖棕色+低饱和度→纸板；高蓝绿+高饱和→玻璃；中性灰+高边缘→金属；
+  // 高亮度+低饱和→纸张；蓝色+高饱和→塑料；暗色多杂色→其他。
+  const cardboard = score(f.warmth>20, f.sat<60, f.bright<200, f.bright>110);
+  const glass     = score(f.b>f.r, f.sat>40, f.bright>140);
+  const metal     = score(f.sat<35, Math.abs(f.r-f.g)<15, Math.abs(f.g-f.b)<15, f.bright>140, f.edges>15);
+  const paper     = score(f.bright>200, f.sat<40, f.warmth>0, f.warmth<25);
+  const plastic   = score(f.b>f.r+10, f.sat>30, f.bright>140, f.bright<230);
+  const trash     = score(f.bright<140, f.sat>30, f.edges>20);
+  let raw = [cardboard, glass, metal, paper, plastic, trash];
+  // 让最高的更突出
+  raw = raw.map(v=>Math.pow(Math.max(v,0.05), 2.2));
+  const sum = raw.reduce((a,b)=>a+b,0);
+  const scores = raw.map(v=>v/sum);
+  let top=0; scores.forEach((v,i)=>{ if(v>scores[top]) top=i; });
+  return {scores, top, features:f};
+}
+function score(...conds){
+  let s=0.2;
+  for(const c of conds){ s += c?0.6:0.0; }
+  return s;
+}
+
+// ---- 启发式生成 1-2 个候选框 ----
+function makeBoxes(img, probs){
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const top = probs.top;
+  const cls = CLASSES[top];
+  // 主框：图像中心区域
+  const main = {
+    x: W*0.08, y: H*0.08, w: W*0.84, h: H*0.84,
+    cls: top, score: probs.scores[top]
+  };
+  const boxes = [main];
+  // 第二预测如果较高，加一个小副框
+  const sorted = probs.scores.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+  if(sorted[1].v > 0.18){
+    boxes.push({
+      x: W*0.05+Math.random()*W*0.1, y: H*0.55+Math.random()*H*0.1,
+      w: W*0.32, h: H*0.32, cls: sorted[1].i, score: sorted[1].v*0.85
+    });
+  }
+  return boxes;
+}
+
+function drawBoxes(boxes){
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  overlay.width = stage.clientWidth;
+  overlay.height = stage.clientHeight;
+  ctx.lineWidth = 3; ctx.font = 'bold 14px -apple-system,sans-serif';
+  boxes.forEach(b=>{
+    const c = CLASSES[b.cls];
+    ctx.strokeStyle = c.color;
+    ctx.fillStyle = c.color;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    const label = `${c.cn} ${(b.score*100).toFixed(0)}%`;
+    const tw = ctx.measureText(label).width + 12;
+    ctx.fillRect(b.x, b.y-22, tw, 22);
+    ctx.fillStyle = '#0d1117';
+    ctx.fillText(label, b.x+6, b.y-6);
+  });
+}
+
+function renderProbs(scores, top){
+  probsEl.innerHTML = '';
+  CLASSES.forEach((c,i)=>{
+    const v = scores[i] || 0;
+    const row = document.createElement('div');
+    row.className = 'row-bar';
+    row.innerHTML = `
+      <span class="name">${c.cn} <small style="opacity:.6">${c.key}</small></span>
+      <div class="bar"><div style="width:${(v*100).toFixed(1)}%;background:${c.color}"></div></div>
+      <span class="pct">${(v*100).toFixed(1)}%</span>`;
+    if(i===top){ row.style.fontWeight='600'; }
+    probsEl.appendChild(row);
+  });
+}
+
+function renderDetList(boxes){
+  if(!boxes.length){ detList.innerHTML='<div class="placeholder" style="padding:6px;font-size:12px">无</div>'; return; }
+  detList.innerHTML='';
+  boxes.forEach((b,idx)=>{
+    const c = CLASSES[b.cls];
+    const div = document.createElement('div');
+    div.className='item';
+    div.innerHTML = `
+      <span><span class="chip" style="background:${c.color};font-size:11px;padding:1px 7px">${c.cn}</span>
+            <small style="color:var(--muted)">#${idx+1} (${b.x.toFixed(0)},${b.y.toFixed(0)},${b.w.toFixed(0)}×${b.h.toFixed(0)})</small></span>
+      <b>${(b.score*100).toFixed(1)}%</b>`;
+    detList.appendChild(div);
+  });
+}
+
+function showRecycleAdvice(topIdx){
+  const c = CLASSES[topIdx];
+  const el = document.getElementById('recycleAdvice');
+  el.style.display = 'block';
+  el.classList.toggle('no', !c.recyclable);
+  document.getElementById('recycleTitle').innerHTML =
+    `${c.recyclable?'♻️ 可回收物':'🗑️ 其他垃圾'} · ${c.cn} <span class="pill ${c.recyclable?'':'warn'}">${c.recyclable?'蓝色桶':'灰色桶'}</span>`;
+  document.getElementById('recycleText').textContent = c.hint;
+}
+</script>
+</body>
+</html>

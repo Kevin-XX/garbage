@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+
+# Virtual envs
+venv/
+env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Datasets (太大不入库)
+garbage-classification/
+data/
+
+# 训练产物 / 日志
+train_log.json
+*.log
+runs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 大型模型权重（可选）
+# *.pth
+# *.pt
+# *.onnx
+
+# OS
+Thumbs.db

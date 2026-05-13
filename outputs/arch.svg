@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 360" font-family="-apple-system, PingFang SC, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="conv" x1="0" x2="1"><stop offset="0" stop-color="#4C72B0"/><stop offset="1" stop-color="#6c95cc"/></linearGradient>
+    <linearGradient id="ib"   x1="0" x2="1"><stop offset="0" stop-color="#55A868"/><stop offset="1" stop-color="#7bc18a"/></linearGradient>
+    <linearGradient id="head" x1="0" x2="1"><stop offset="0" stop-color="#DD3C3C"/><stop offset="1" stop-color="#f06868"/></linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+  </defs>
+  <rect width="980" height="360" fill="#fafafa"/>
+  <text x="490" y="28" text-anchor="middle" font-size="20" font-weight="700">MobileNetV2 迁移学习 · 校园垃圾 6 分类</text>
+
+  <!-- 输入 -->
+  <g>
+    <rect x="20" y="120" width="110" height="120" fill="#eee" stroke="#999"/>
+    <text x="75" y="180" text-anchor="middle" font-size="13">输入图像</text>
+    <text x="75" y="200" text-anchor="middle" font-size="11" fill="#666">3×128×128</text>
+  </g>
+  <line x1="130" y1="180" x2="160" y2="180" stroke="#444" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Conv2d 3x3 -->
+  <g>
+    <rect x="160" y="135" width="100" height="90" rx="6" fill="url(#conv)" stroke="#3b5a8c"/>
+    <text x="210" y="170" text-anchor="middle" fill="white" font-size="13" font-weight="600">Conv 3×3</text>
+    <text x="210" y="190" text-anchor="middle" fill="white" font-size="11">stride 2 · 32ch</text>
+    <text x="210" y="210" text-anchor="middle" fill="white" font-size="11">BN + ReLU6</text>
+  </g>
+  <line x1="260" y1="180" x2="290" y2="180" stroke="#444" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Inverted Residual Blocks (frozen) -->
+  <g>
+    <rect x="290" y="100" width="280" height="160" rx="10" fill="url(#ib)" stroke="#3a7547"/>
+    <text x="430" y="130" text-anchor="middle" fill="white" font-size="14" font-weight="700">Inverted Residual × 17</text>
+    <text x="430" y="155" text-anchor="middle" fill="white" font-size="11">depthwise + pointwise · linear bottleneck</text>
+    <g transform="translate(310,170)">
+      <rect width="60" height="40" rx="6" fill="#3a7547"/>
+      <text x="30" y="25" text-anchor="middle" fill="white" font-size="11">block 1-3</text>
+    </g>
+    <g transform="translate(380,170)">
+      <rect width="60" height="40" rx="6" fill="#3a7547"/>
+      <text x="30" y="25" text-anchor="middle" fill="white" font-size="11">block 4-7</text>
+    </g>
+    <g transform="translate(450,170)">
+      <rect width="60" height="40" rx="6" fill="#3a7547"/>
+      <text x="30" y="25" text-anchor="middle" fill="white" font-size="11">block 8-13</text>
+    </g>
+    <g transform="translate(310,220)">
+      <rect width="200" height="30" rx="6" fill="#2c5535"/>
+      <text x="410" y="240" font-size="11" fill="#666" text-anchor="middle"></text>
+    </g>
+    <text x="410" y="240" text-anchor="middle" fill="white" font-size="11">block 14-17 · 1280ch out</text>
+
+    <text x="430" y="278" text-anchor="middle" fill="#2c5535" font-size="11" font-weight="700">🔒 frozen (ImageNet 预训练)</text>
+  </g>
+  <line x1="570" y1="180" x2="600" y2="180" stroke="#444" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Global Avg Pool -->
+  <g>
+    <rect x="600" y="140" width="90" height="80" rx="6" fill="#777" stroke="#444"/>
+    <text x="645" y="175" text-anchor="middle" fill="white" font-size="12">Global Avg</text>
+    <text x="645" y="192" text-anchor="middle" fill="white" font-size="12">Pool</text>
+    <text x="645" y="210" text-anchor="middle" fill="white" font-size="10">→ 1280-d</text>
+  </g>
+  <line x1="690" y1="180" x2="720" y2="180" stroke="#444" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Linear head (trainable) -->
+  <g>
+    <rect x="720" y="120" width="180" height="120" rx="10" fill="url(#head)" stroke="#a02828"/>
+    <text x="810" y="155" text-anchor="middle" fill="white" font-size="14" font-weight="700">分类头 Linear</text>
+    <text x="810" y="178" text-anchor="middle" fill="white" font-size="12">1280 → 6</text>
+    <text x="810" y="200" text-anchor="middle" fill="white" font-size="11">Softmax</text>
+    <text x="810" y="222" text-anchor="middle" fill="white" font-size="11">🔥 trainable (重新训练)</text>
+  </g>
+
+  <!-- 输出 -->
+  <g transform="translate(220,300)">
+    <text x="0" y="0" font-size="12" fill="#333">输出 6 类置信度：</text>
+    <g font-size="11">
+      <rect x="120" y="-12" width="60" height="18" fill="#d2a26a"/><text x="150" y="1" text-anchor="middle">纸板</text>
+      <rect x="190" y="-12" width="60" height="18" fill="#7ec0ee"/><text x="220" y="1" text-anchor="middle">玻璃</text>
+      <rect x="260" y="-12" width="60" height="18" fill="#b0b0b8"/><text x="290" y="1" text-anchor="middle">金属</text>
+      <rect x="330" y="-12" width="60" height="18" fill="#f0e8d0"/><text x="360" y="1" text-anchor="middle">纸张</text>
+      <rect x="400" y="-12" width="60" height="18" fill="#5db3d8"/><text x="430" y="1" text-anchor="middle">塑料</text>
+      <rect x="470" y="-12" width="60" height="18" fill="#9c6a40"/><text x="500" y="1" text-anchor="middle" fill="white">其他</text>
+    </g>
+  </g>
+</svg>
